@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mule xmlns:secure-properties="http://www.mulesoft.org/schema/mule/secure-properties"
+	xmlns:http="http://www.mulesoft.org/schema/mule/http"
+	xmlns:apikit="http://www.mulesoft.org/schema/mule/mule-apikit"
+	xmlns:os="http://www.mulesoft.org/schema/mule/os"
+	xmlns:tls="http://www.mulesoft.org/schema/mule/tls"
+	xmlns="http://www.mulesoft.org/schema/mule/core"
+	xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="
+        http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+        http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+        http://www.mulesoft.org/schema/mule/mule-apikit http://www.mulesoft.org/schema/mule/mule-apikit/current/mule-apikit.xsd
+        http://www.mulesoft.org/schema/mule/os http://www.mulesoft.org/schema/mule/os/current/mule-os.xsd
+        http://www.mulesoft.org/schema/mule/tls http://www.mulesoft.org/schema/mule/tls/current/mule-tls.xsd
+http://www.mulesoft.org/schema/mule/secure-properties http://www.mulesoft.org/schema/mule/secure-properties/current/mule-secure-properties.xsd">
+
+	<!-- Environment Property -->
+	<global-property name="env" value="local"
+		doc:name="Environment" />
+
+	<!-- Configuration Properties -->
+	<configuration-properties
+		file="config/${env}-properties.yaml"
+		doc:name="Configuration properties" />
+
+	<!-- ========================================== -->
+	<!-- HTTP Listener (Inbound) -->
+	<!-- ========================================== -->
+	<http:listener-config name="HTTP_Listener_Config"
+		doc:name="HTTP Listener Config">
+		<http:listener-connection host="${http.host}"
+			port="${http.port}" />
+	</http:listener-config>
+
+	<!-- APIkit Router Configuration -->
+	<apikit:config name="salesforce-spiff-sapi-config"
+		raml="api/salesforce-spiff-sapi.raml"
+		outboundHeadersMapName="outboundHeaders"
+		httpStatusVarName="httpStatus" doc:name="Router" />
+
+	<!-- ========================================== -->
+	<!-- HTTP Request: SPIFF Import & Object APIs -->
+	<!-- (HMAC-SHA256 Authentication) -->
+	<!-- ========================================== -->
+	<http:request-config
+		name="SPIFF_HMAC_Request_Config" doc:name="SPIFF HMAC Request Config">
+		<http:request-connection protocol="HTTPS"
+			host="${spiff.subdomain}.spiff.com" port="443" />
+		<http:default-headers>
+			<http:default-header key="Content-Type"
+				value="application/json" />
+		</http:default-headers>
+	</http:request-config>
+
+	<!-- ========================================== -->
+	<!-- HTTP Request: SPIFF Reporting API -->
+	<!-- (OAuth 2.0 Bearer Token) -->
+	<!-- ========================================== -->
+	<http:request-config
+		name="SPIFF_OAuth_Request_Config"
+		doc:name="SPIFF OAuth Request Config">
+		<http:request-connection protocol="HTTPS"
+			host="${spiff.subdomain}.spiff.com" port="443" />
+		<http:default-headers>
+			<http:default-header key="Content-Type"
+				value="application/json" />
+		</http:default-headers>
+	</http:request-config>
+
+	<!-- ========================================== -->
+	<!-- HTTP Request: SPIFF OAuth Token Endpoint -->
+	<!-- ========================================== -->
+	<http:request-config
+		name="SPIFF_Token_Request_Config"
+		doc:name="SPIFF Token Request Config">
+		<http:request-connection protocol="HTTPS"
+			host="${spiff.subdomain}.spiff.com" port="443" />
+	</http:request-config>
+
+	<!-- ========================================== -->
+	<!-- Object Store for OAuth Token Caching -->
+	<!-- ========================================== -->
+	<os:object-store name="spiff_token_store"
+		doc:name="SPIFF Token Store" entryTtl="600" entryTtlUnit="SECONDS"
+		maxEntries="1" persistent="false" />
+	<secure-properties:config name="Secure_Properties_Config" doc:name="Secure Properties Config" doc:id="65acad27-04d0-469d-be26-7c3a414b17ca" file="config/secure/${env}-secure-properties.yaml" key="${secureKey}">
+		<secure-properties:encrypt algorithm="Blowfish" />
+	</secure-properties:config>
+
+</mule>

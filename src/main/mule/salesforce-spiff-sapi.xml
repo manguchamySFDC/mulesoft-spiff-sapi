@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mule xmlns:http="http://www.mulesoft.org/schema/mule/http"
+      xmlns:apikit="http://www.mulesoft.org/schema/mule/mule-apikit"
+      xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+      xmlns="http://www.mulesoft.org/schema/mule/core"
+      xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="
+        http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+        http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+        http://www.mulesoft.org/schema/mule/mule-apikit http://www.mulesoft.org/schema/mule/mule-apikit/current/mule-apikit.xsd
+        http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd">
+
+    <!-- ========================================== -->
+    <!-- Main API Router Flow -->
+    <!-- ========================================== -->
+    <flow name="salesforce-spiff-sapi-main" doc:name="SPIFF SAPI Main Flow">
+        <http:listener config-ref="HTTP_Listener_Config"
+                       path="${http.basePath}/*"
+                       doc:name="HTTP Listener"/>
+        <apikit:router config-ref="salesforce-spiff-sapi-config" doc:name="APIkit Router"/>
+        <error-handler ref="global-error-handler"/>
+    </flow>
+
+    <!-- ========================================== -->
+    <!-- APIkit Console Flow -->
+    <!-- ========================================== -->
+    <flow name="salesforce-spiff-sapi-console" doc:name="APIkit Console">
+        <http:listener config-ref="HTTP_Listener_Config"
+                       path="/console/*"
+                       doc:name="HTTP Listener"/>
+        <apikit:console config-ref="salesforce-spiff-sapi-config" doc:name="APIkit Console"/>
+    </flow>
+
+    <!-- =========================================================== -->
+    <!-- Import API Routes -->
+    <!-- =========================================================== -->
+    <flow name="get:\imports:salesforce-spiff-sapi-config">
+        <flow-ref name="get-imports-flow" doc:name="List Imports"/>
+    </flow>
+
+    <flow name="post:\imports:application\json:salesforce-spiff-sapi-config">
+        <flow-ref name="post-imports-flow" doc:name="Create or Delete Records"/>
+    </flow>
+
+    <flow name="post:\imports\test:application\json:salesforce-spiff-sapi-config">
+        <flow-ref name="post-imports-test-flow" doc:name="Test Import"/>
+    </flow>
+
+    <flow name="get:\imports\(importId):salesforce-spiff-sapi-config">
+        <flow-ref name="get-import-by-id-flow" doc:name="Get Import by ID"/>
+    </flow>
+
+    <!-- =========================================================== -->
+    <!-- Object API Routes -->
+    <!-- =========================================================== -->
+    <flow name="get:\objects:salesforce-spiff-sapi-config">
+        <flow-ref name="get-objects-flow" doc:name="Get All Objects"/>
+    </flow>
+
+    <flow name="post:\objects:application\json:salesforce-spiff-sapi-config">
+        <flow-ref name="post-objects-flow" doc:name="Create Object"/>
+    </flow>
+
+    <flow name="get:\objects\(objectId):salesforce-spiff-sapi-config">
+        <flow-ref name="get-object-by-id-flow" doc:name="Get Object by ID"/>
+    </flow>
+
+    <flow name="put:\objects\(objectId):application\json:salesforce-spiff-sapi-config">
+        <flow-ref name="put-object-flow" doc:name="Update Object"/>
+    </flow>
+
+    <flow name="delete:\objects\(objectId):salesforce-spiff-sapi-config">
+        <flow-ref name="delete-object-flow" doc:name="Delete Object"/>
+    </flow>
+
+    <!-- =========================================================== -->
+    <!-- Reporting API Routes -->
+    <!-- =========================================================== -->
+    <flow name="get:\reports:salesforce-spiff-sapi-config">
+        <flow-ref name="get-reports-flow" doc:name="Get Reports"/>
+    </flow>
+
+    <flow name="post:\reports\(reportId)\exports:application\json:salesforce-spiff-sapi-config">
+        <flow-ref name="post-report-export-flow" doc:name="Request Export"/>
+    </flow>
+
+    <flow name="get:\reports\(reportId)\exports\(exportId):salesforce-spiff-sapi-config">
+        <flow-ref name="get-export-status-flow" doc:name="Get Export Status"/>
+    </flow>
+
+    <flow name="get:\reports\(reportId)\exports\(exportId)\download:salesforce-spiff-sapi-config">
+        <flow-ref name="download-report-flow" doc:name="Download Report"/>
+    </flow>
+
+</mule>

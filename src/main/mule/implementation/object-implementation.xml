@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mule xmlns:http="http://www.mulesoft.org/schema/mule/http"
+      xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+      xmlns="http://www.mulesoft.org/schema/mule/core"
+      xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="
+        http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+        http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+        http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd">
+
+    <!-- ========================================== -->
+    <!-- Flow: GET /objects - Get All Objects -->
+    <!-- ========================================== -->
+    <flow name="get-objects-flow" doc:name="Get All Objects">
+        <logger level="INFO" message="SPIFF Object API - Retrieving all objects" doc:name="Log Start"/>
+
+        <set-variable variableName="requestBody" value="" doc:name="Set Empty Body"/>
+        <flow-ref name="generate-hmac-signature-subflow" doc:name="Generate Signature"/>
+
+        <http:request config-ref="SPIFF_HMAC_Request_Config"
+                      method="GET"
+                      path="/api/external_data/${spiff.companyId}/objects"
+                      doc:name="GET Objects">
+            <http:headers><![CDATA[#[{
+ "Signature": vars.hmacSignature.Signature
+}]]]></http:headers>
+        </http:request>
+
+        <logger level="INFO" message="SPIFF Object API - Objects retrieved successfully" doc:name="Log Success"/>
+        <error-handler ref="global-error-handler"/>
+    </flow>
+
+    <!-- ========================================== -->
+    <!-- Flow: POST /objects - Create Object -->
+    <!-- ========================================== -->
+    <flow name="post-objects-flow" doc:name="Create Object">
+        <logger level="INFO" message="SPIFF Object API - Creating new object" doc:name="Log Start"/>
+
+        <ee:transform doc:name="Preserve Request Body">
+            <ee:message/>
+            <ee:variables>
+                <ee:set-variable variableName="requestBody"><![CDATA[%dw 2.0
+output application/json
+---
+payload]]></ee:set-variable>
+            </ee:variables>
+        </ee:transform>
+
+        <flow-ref name="generate-hmac-signature-subflow" doc:name="Generate Signature"/>
+
+        <logger level="INFO" doc:name="Logger" doc:id="ba760062-844a-429e-bb0f-3140146088d5" message="#[vars.hmacSignature]"/>
+		<http:request config-ref="SPIFF_HMAC_Request_Config"
+                      method="POST"
+                      path="/api/external_data/${spiff.companyId}/objects"
+                      doc:name="POST Object">
+            <http:body><![CDATA[#[vars.requestBody]]]></http:body>
+            <http:headers><![CDATA[#[{
+ "Signature": vars.hmacSignature.Signature
+}]]]></http:headers>
+        </http:request>
+
+        <logger level="INFO" message="SPIFF Object API - Object created successfully" doc:name="Log Success"/>
+        <error-handler ref="global-error-handler"/>
+    </flow>
+
+    <!-- ========================================== -->
+    <!-- Flow: GET /objects/{objectId} - Get Object -->
+    <!-- ========================================== -->
+    <flow name="get-object-by-id-flow" doc:name="Get Object by ID">
+        <logger level="INFO" message='#["SPIFF Object API - Getting object: " ++ attributes.uriParams.objectId]' doc:name="Log Start"/>
+
+        <set-variable variableName="requestBody" value="" doc:name="Set Empty Body"/>
+        <flow-ref name="generate-hmac-signature-subflow" doc:name="Generate Signature"/>
+
+        <http:request config-ref="SPIFF_HMAC_Request_Config"
+                      method="GET"
+                      path='/api/external_data/${spiff.companyId}/objects/#[attributes.uriParams.objectId]'
+                      doc:name="GET Object by ID">
+            <http:headers><![CDATA[#[{
+ "Signature": vars.hmacSignature.Signature
+}]]]></http:headers>
+        </http:request>
+
+        <logger level="INFO" message="SPIFF Object API - Object retrieved successfully" doc:name="Log Success"/>
+        <error-handler ref="global-error-handler"/>
+    </flow>
+
+    <!-- ========================================== -->
+    <!-- Flow: PUT /objects/{objectId} - Update Object -->
+    <!-- ========================================== -->
+    <flow name="put-object-flow" doc:name="Update Object">
+        <logger level="INFO" message='#["SPIFF Object API - Updating object: " ++ attributes.uriParams.objectId]' doc:name="Log Start"/>
+
+        <ee:transform doc:name="Preserve Request Body">
+            <ee:message/>
+            <ee:variables>
+                <ee:set-variable variableName="requestBody"><![CDATA[%dw 2.0
+output application/json
+---
+payload]]></ee:set-variable>
+            </ee:variables>
+        </ee:transform>
+
+        <flow-ref name="generate-hmac-signature-subflow" doc:name="Generate Signature"/>
+
+        <http:request config-ref="SPIFF_HMAC_Request_Config"
+                      method="PUT"
+                      path='/api/external_data/${spiff.companyId}/objects/#[attributes.uriParams.objectId]'
+                      doc:name="PUT Object">
+            <http:body><![CDATA[#[vars.requestBody]]]></http:body>
+            <http:headers><![CDATA[#[{
+ "Signature": vars.hmacSignature.Signature
+}]]]></http:headers>
+        </http:request>
+
+        <logger level="INFO" message="SPIFF Object API - Object updated successfully" doc:name="Log Success"/>
+        <error-handler ref="global-error-handler"/>
+    </flow>
+
+    <!-- ========================================== -->
+    <!-- Flow: DELETE /objects/{objectId} - Delete Object -->
+    <!-- ========================================== -->
+    <flow name="delete-object-flow" doc:name="Delete Object">
+        <logger level="INFO" message='#["SPIFF Object API - Deleting object: " ++ attributes.uriParams.objectId]' doc:name="Log Start"/>
+
+        <set-variable variableName="requestBody" value="" doc:name="Set Empty Body"/>
+        <flow-ref name="generate-hmac-signature-subflow" doc:name="Generate Signature"/>
+
+        <http:request config-ref="SPIFF_HMAC_Request_Config"
+                      method="DELETE"
+                      path='/api/external_data/${spiff.companyId}/objects/#[attributes.uriParams.objectId]'
+                      doc:name="DELETE Object">
+            <http:headers><![CDATA[#[{
+ "Signature": vars.hmacSignature.Signature
+}]]]></http:headers>
+        </http:request>
+
+        <logger level="INFO" message="SPIFF Object API - Object deleted successfully" doc:name="Log Success"/>
+        <error-handler ref="global-error-handler"/>
+    </flow>
+
+</mule>

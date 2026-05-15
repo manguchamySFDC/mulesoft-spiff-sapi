@@ -1,0 +1,305 @@
+#%RAML 1.0
+title: Salesforce SPIFF System API
+version: v1
+baseUri: http://localhost:8081/api
+mediaType: application/json
+
+description: |
+  System API for Salesforce SPIFF Incentive Compensation Management platform.
+  Provides access to Import API, Object API, and Reporting API.
+
+types:
+  ImportRequest:
+    type: object
+    properties:
+      import_target:
+        type: string
+        description: "Object ID or name: teams, sub_teams, team_members, plan_assignments"
+        required: true
+      import_action:
+        type: string
+        enum: [upsert, delete]
+        description: "Operation to perform"
+        required: true
+      payload:
+        type: array
+        description: "Array of records to upsert or delete"
+        required: true
+      foreign_keys?:
+        type: array
+        description: "Optional foreign key identifiers for team_members validation"
+    example:
+      import_target: "teams"
+      import_action: "upsert"
+      payload:
+        - external_id: "12345"
+          name: "Jane Doe"
+          email: "jane.doe@company.com"
+
+  ImportResponse:
+    type: object
+    properties:
+      import:
+        type: object
+        properties:
+          id: string
+          status: string
+          completed_at?: string
+          created_at: string
+          import_action: string
+          import_target: string
+          import_errors?: string[]
+          warnings?: string[]
+
+  ObjectDefinition:
+    type: object
+    properties:
+      label:
+        type: string
+        required: true
+      label_plural:
+        type: string
+        required: true
+      fields?:
+        type: array
+    example:
+      label: "Custom Object"
+      label_plural: "Custom Objects"
+      fields:
+        - name: "email"
+          data_type: "string"
+          required: true
+
+  ObjectResponse:
+    type: object
+    properties:
+      object:
+        type: object
+        properties:
+          id: string
+          label: string
+          label_plural: string
+          record_type?: string
+          source?: string
+          fields?: array
+
+  ExportRequest:
+    type: object
+    properties:
+      format?:
+        type: string
+        enum: [csv, csv.gz]
+        default: csv
+    example:
+      format: "csv"
+
+  ErrorResponse:
+    type: object
+    properties:
+      error:
+        type: string
+      message:
+        type: string
+      statusCode:
+        type: integer
+
+/imports:
+  description: SPIFF Import API operations
+  get:
+    description: Get a list of all import jobs
+    responses:
+      200:
+        body:
+          application/json:
+            description: List of import records
+      401:
+        body:
+          application/json:
+            type: ErrorResponse
+  post:
+    description: Create or delete records for a target SPIFF object
+    body:
+      application/json:
+        type: ImportRequest
+    responses:
+      200:
+        body:
+          application/json:
+            type: ImportResponse
+      400:
+        body:
+          application/json:
+            type: ErrorResponse
+      401:
+        body:
+          application/json:
+            type: ErrorResponse
+  /test:
+    post:
+      description: Test HMAC-SHA256 signature validity
+      body:
+        application/json:
+      responses:
+        200:
+          body:
+            application/json:
+              description: Signature validation result
+        401:
+          body:
+            application/json:
+              type: ErrorResponse
+  /{importId}:
+    uriParameters:
+      importId:
+        type: string
+        description: UUID of the import job
+    get:
+      description: Get status and details of a single import job
+      responses:
+        200:
+          body:
+            application/json:
+              type: ImportResponse
+        404:
+          body:
+            application/json:
+              type: ErrorResponse
+
+/objects:
+  description: SPIFF Object API operations
+  get:
+    description: Retrieve all objects and their fields
+    responses:
+      200:
+        body:
+          application/json:
+            description: Array of object definitions
+      401:
+        body:
+          application/json:
+            type: ErrorResponse
+  post:
+    description: Create a new custom object
+    body:
+      application/json:
+        type: ObjectDefinition
+    responses:
+      200:
+        body:
+          application/json:
+            type: ObjectResponse
+      400:
+        body:
+          application/json:
+            type: ErrorResponse
+  /{objectId}:
+    uriParameters:
+      objectId:
+        type: string
+        description: UUID of the SPIFF object
+    get:
+      description: Retrieve a single object by ID
+      responses:
+        200:
+          body:
+            application/json:
+              type: ObjectResponse
+        404:
+          body:
+            application/json:
+              type: ErrorResponse
+    put:
+      description: Update an existing object
+      body:
+        application/json:
+          type: ObjectDefinition
+      responses:
+        200:
+          body:
+            application/json:
+              type: ObjectResponse
+        400:
+          body:
+            application/json:
+              type: ErrorResponse
+        404:
+          body:
+            application/json:
+              type: ErrorResponse
+    delete:
+      description: Delete an empty object (must have no records)
+      responses:
+        200:
+          body:
+            application/json:
+              description: Deletion confirmation
+        400:
+          body:
+            application/json:
+              type: ErrorResponse
+        404:
+          body:
+            application/json:
+              type: ErrorResponse
+
+/reports:
+  description: SPIFF Reporting API operations
+  get:
+    description: List all custom reports available in SPIFF
+    responses:
+      200:
+        body:
+          application/json:
+            description: Array of report metadata
+      401:
+        body:
+          application/json:
+            type: ErrorResponse
+  /{reportId}:
+    uriParameters:
+      reportId:
+        type: string
+        description: ID of the report
+    /exports:
+      post:
+        description: Initiate an asynchronous export of a SPIFF report
+        body:
+          application/json:
+            type: ExportRequest
+        responses:
+          200:
+            body:
+              application/json:
+                description: Export job metadata including export ID
+          400:
+            body:
+              application/json:
+                type: ErrorResponse
+      /{exportId}:
+        uriParameters:
+          exportId:
+            type: string
+            description: ID of the export job
+        get:
+          description: Check the status of a report export job
+          responses:
+            200:
+              body:
+                application/json:
+                  description: Export status (pending, processing, completed, failed)
+            404:
+              body:
+                application/json:
+                  type: ErrorResponse
+        /download:
+          get:
+            description: Download a completed report export as CSV
+            responses:
+              200:
+                body:
+                  text/csv:
+                    description: Report data in CSV format
+              404:
+                body:
+                  application/json:
+                    type: ErrorResponse

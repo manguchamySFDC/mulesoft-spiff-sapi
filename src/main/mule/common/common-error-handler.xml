@@ -1,0 +1,237 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mule xmlns="http://www.mulesoft.org/schema/mule/core"
+      xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+      xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="
+        http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+        http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd">
+
+    <!-- ========================================== -->
+    <!-- Common Error Handler for SPIFF SAPI -->
+    <!-- ========================================== -->
+    <error-handler name="global-error-handler" doc:name="Global Error Handler">
+
+        <!-- Bad Request (400) -->
+        <on-error-propagate type="APIKIT:BAD_REQUEST, HTTP:BAD_REQUEST"
+                            doc:name="Bad Request">
+            <ee:transform doc:name="400 Response">
+                <ee:message>
+                    <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+    error: "BAD_REQUEST",
+    message: error.description default "The request was invalid or malformed",
+    statusCode: 400
+}]]></ee:set-payload>
+                </ee:message>
+                <ee:variables>
+                    <ee:set-variable variableName="httpStatus"><![CDATA[400]]></ee:set-variable>
+                </ee:variables>
+            </ee:transform>
+        </on-error-propagate>
+
+        <!-- Unauthorized (401) -->
+        <on-error-propagate type="HTTP:UNAUTHORIZED"
+                            doc:name="Unauthorized">
+            <ee:transform doc:name="401 Response">
+                <ee:message>
+                    <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+    error: "UNAUTHORIZED",
+    message: error.description default "Authentication failed. Verify your SPIFF credentials.",
+    statusCode: 401
+}]]></ee:set-payload>
+                </ee:message>
+                <ee:variables>
+                    <ee:set-variable variableName="httpStatus"><![CDATA[401]]></ee:set-variable>
+                </ee:variables>
+            </ee:transform>
+        </on-error-propagate>
+
+        <!-- Forbidden (403) -->
+        <on-error-propagate type="HTTP:FORBIDDEN"
+                            doc:name="Forbidden">
+            <ee:transform doc:name="403 Response">
+                <ee:message>
+                    <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+    error: "FORBIDDEN",
+    message: error.description default "Access denied. Insufficient permissions for this SPIFF resource.",
+    statusCode: 403
+}]]></ee:set-payload>
+                </ee:message>
+                <ee:variables>
+                    <ee:set-variable variableName="httpStatus"><![CDATA[403]]></ee:set-variable>
+                </ee:variables>
+            </ee:transform>
+        </on-error-propagate>
+
+        <!-- Not Found (404) -->
+        <on-error-propagate type="APIKIT:NOT_FOUND, HTTP:NOT_FOUND"
+                            doc:name="Not Found">
+            <ee:transform doc:name="404 Response">
+                <ee:message>
+                    <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+    error: "NOT_FOUND",
+    message: error.description default "The requested SPIFF resource was not found",
+    statusCode: 404
+}]]></ee:set-payload>
+                </ee:message>
+                <ee:variables>
+                    <ee:set-variable variableName="httpStatus"><![CDATA[404]]></ee:set-variable>
+                </ee:variables>
+            </ee:transform>
+        </on-error-propagate>
+
+        <!-- Method Not Allowed (405) -->
+        <on-error-propagate type="APIKIT:METHOD_NOT_ALLOWED"
+                            doc:name="Method Not Allowed">
+            <ee:transform doc:name="405 Response">
+                <ee:message>
+                    <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+    error: "METHOD_NOT_ALLOWED",
+    message: error.description default "HTTP method not allowed for this endpoint",
+    statusCode: 405
+}]]></ee:set-payload>
+                </ee:message>
+                <ee:variables>
+                    <ee:set-variable variableName="httpStatus"><![CDATA[405]]></ee:set-variable>
+                </ee:variables>
+            </ee:transform>
+        </on-error-propagate>
+
+        <!-- Not Acceptable (406) -->
+        <on-error-propagate type="APIKIT:NOT_ACCEPTABLE"
+                            doc:name="Not Acceptable">
+            <ee:transform doc:name="406 Response">
+                <ee:message>
+                    <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+    error: "NOT_ACCEPTABLE",
+    message: error.description default "The requested media type is not supported",
+    statusCode: 406
+}]]></ee:set-payload>
+                </ee:message>
+                <ee:variables>
+                    <ee:set-variable variableName="httpStatus"><![CDATA[406]]></ee:set-variable>
+                </ee:variables>
+            </ee:transform>
+        </on-error-propagate>
+
+        <!-- Unsupported Media Type (415) -->
+        <on-error-propagate type="APIKIT:UNSUPPORTED_MEDIA_TYPE"
+                            doc:name="Unsupported Media Type">
+            <ee:transform doc:name="415 Response">
+                <ee:message>
+                    <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+    error: "UNSUPPORTED_MEDIA_TYPE",
+    message: error.description default "The request content type is not supported",
+    statusCode: 415
+}]]></ee:set-payload>
+                </ee:message>
+                <ee:variables>
+                    <ee:set-variable variableName="httpStatus"><![CDATA[415]]></ee:set-variable>
+                </ee:variables>
+            </ee:transform>
+        </on-error-propagate>
+
+        <!-- Too Many Requests (429) -->
+        <on-error-propagate type="HTTP:TOO_MANY_REQUESTS"
+                            doc:name="Too Many Requests">
+            <ee:transform doc:name="429 Response">
+                <ee:message>
+                    <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+    error: "RATE_LIMIT_EXCEEDED",
+    message: error.description default "SPIFF API rate limit exceeded. Please retry after a delay.",
+    statusCode: 429
+}]]></ee:set-payload>
+                </ee:message>
+                <ee:variables>
+                    <ee:set-variable variableName="httpStatus"><![CDATA[429]]></ee:set-variable>
+                </ee:variables>
+            </ee:transform>
+        </on-error-propagate>
+
+        <!-- Timeout -->
+        <on-error-propagate type="HTTP:TIMEOUT"
+                            doc:name="Timeout">
+            <ee:transform doc:name="504 Response">
+                <ee:message>
+                    <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+    error: "GATEWAY_TIMEOUT",
+    message: error.description default "SPIFF API request timed out",
+    statusCode: 504
+}]]></ee:set-payload>
+                </ee:message>
+                <ee:variables>
+                    <ee:set-variable variableName="httpStatus"><![CDATA[504]]></ee:set-variable>
+                </ee:variables>
+            </ee:transform>
+        </on-error-propagate>
+
+        <!-- Connectivity -->
+        <on-error-propagate type="HTTP:CONNECTIVITY"
+                            doc:name="Connectivity Error">
+            <ee:transform doc:name="503 Response">
+                <ee:message>
+                    <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+    error: "SERVICE_UNAVAILABLE",
+    message: error.description default "Unable to connect to SPIFF API",
+    statusCode: 503
+}]]></ee:set-payload>
+                </ee:message>
+                <ee:variables>
+                    <ee:set-variable variableName="httpStatus"><![CDATA[503]]></ee:set-variable>
+                </ee:variables>
+            </ee:transform>
+        </on-error-propagate>
+
+        <!-- Catch-All (500) -->
+        <on-error-propagate type="ANY"
+                            doc:name="Internal Server Error">
+            <ee:transform doc:name="500 Response">
+                <ee:message>
+                    <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+    error: "INTERNAL_SERVER_ERROR",
+    message: error.description default "An unexpected error occurred",
+    statusCode: 500
+}]]></ee:set-payload>
+                </ee:message>
+                <ee:variables>
+                    <ee:set-variable variableName="httpStatus"><![CDATA[500]]></ee:set-variable>
+                </ee:variables>
+            </ee:transform>
+        </on-error-propagate>
+
+    </error-handler>
+
+</mule>

@@ -1,0 +1,9 @@
+# OAuth Authentication (Reporting API)
+oauth:
+  clientSecret: "![npAh8vemzLvL5WcV+uq+x83Qm4d30k1s7DrGmc8PmM3vdk+ptwsx1Q==]"
+    
+   
+# HMAC Authentication (Import & Object APIs)
+spiff:
+  hmac:
+    secretKey: "![7na7RHReO8dE5ni5iNtx5POdYsjowDGEa2Zb0/4MEpIJQd7fdFZU8W3tawOT43vOpjtzIdjyUi2CMoThUyQAejVMa836E3p6]"

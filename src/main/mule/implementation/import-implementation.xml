@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mule xmlns:http="http://www.mulesoft.org/schema/mule/http"
+	xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+	xmlns="http://www.mulesoft.org/schema/mule/core"
+	xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="
+        http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+        http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+        http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd">
+
+	<!-- ========================================== -->
+	<!-- Sub-flow: Generate HMAC-SHA256 Signature -->
+	<!-- ========================================== -->
+	<sub-flow name="generate-hmac-signature-subflow"
+		doc:name="Generate HMAC Signature">
+		<!-- [STUDIO:"Build HMAC Signature"]<ee:transform doc:name="Build HMAC 
+			Signature"> <ee:message/> <ee:variables> <ee:set-variable variableName="hmacSignature"><![CDATA[%dw 
+			2.0 import dw::Crypto output application/json var timestamp = now() as Number 
+			{ unit: "seconds" } var body = vars.requestBody default "" //var payload 
+			= timestamp ++ "." ++ body var payload = timestamp ++ "." var secretKey = 
+			p('secure::spiff.hmac.secretKey') var digest = Crypto::HMACWith(payload as 
+			Binary {encoding: "UTF-8"}, secretKey as Binary {encoding: "UTF-8"}, "HmacSHA256") 
+			&#45;&#45;- { "Signature": "t=" ++ timestamp ++ ",v1=" ++ (digest as String 
+			{format: "hex"}) } &#93;&#93;></ee:set-variable> </ee:variables> </ee:transform> 
+			[STUDIO] -->
+		<ee:transform doc:name="Transform Message"
+			doc:id="343821f2-bbf7-4d71-9508-ce093ac62ea5">
+			<ee:message>
+			</ee:message>
+			<ee:variables>
+				<ee:set-variable variableName="hmacSignature"><![CDATA[%dw 2.0
+import  dw::Crypto
+import dw::core::Binaries
+output application/json
+
+var key = Mule::p('secure::spiff.hmac.secretKey')
+
+var preDigestString = vars.requestBody default null
+
+var epoch_timestamp = now() as Number { unit: "seconds" }
+
+// Convert strings to UTF-8 bytes
+var keyBinary = key as Binary {encoding: "UTF-8"}
+
+// var messageBinary = if(vars.importStatus == true or vars.createRecords == false) epoch_timestamp ++ "." 
+// 					else (epoch_timestamp ++ "." ++ write(preDigestString, 'application/json') as Binary {encoding: "UTF-8"})
+
+var messageBinary = epoch_timestamp ++ "."
+// Compute HMAC-SHA256
+var digestBinary = Crypto::HMACWith(keyBinary, messageBinary, "HmacSHA256")
+
+// Convert to lowercase hex string (like CryptoJS .toString(CryptoJS.enc.Hex).toLowerCase())
+var digestHex = (digestBinary as String {format: "HEX"})
+---
+{
+     "Signature": "t=" ++ epoch_timestamp ++ ",v1=" ++ digestHex
+}]]></ee:set-variable>
+			</ee:variables>
+		</ee:transform>
+	</sub-flow>
+
+	<!-- ========================================== -->
+	<!-- Flow: GET /imports - List All Imports -->
+	<!-- ========================================== -->
+	<flow name="get-imports-flow" doc:name="List Imports">
+		<logger level="INFO"
+			message="SPIFF Import API - Listing all imports" doc:name="Log Start" />
+
+		<set-variable variableName="requestBody" value=""
+			doc:name="Set Empty Body" />
+		<flow-ref name="generate-hmac-signature-subflow"
+			doc:name="Generate Signature" />
+
+		<http:request config-ref="SPIFF_HMAC_Request_Config"
+			method="GET" path="/api/external_data/${spiff.companyId}/imports"
+			doc:name="GET Imports">
+			<http:headers><![CDATA[#[{
+ "Signature": vars.hmacSignature.Signature
+}]]]></http:headers>
+		</http:request>
+
+		<logger level="INFO"
+			message="SPIFF Import API - Imports listed successfully"
+			doc:name="Log Success" />
+		<error-handler ref="global-error-handler" />
+	</flow>
+
+	<!-- ========================================== -->
+	<!-- Flow: POST /imports - Create or Delete Records -->
+	<!-- ========================================== -->
+	<flow name="post-imports-flow" doc:name="Create or Delete Records">
+		<logger level="INFO"
+			message="SPIFF Import API - Creating/deleting records"
+			doc:name="Log Start" />
+
+		<ee:transform doc:name="Preserve Request Body">
+			<ee:message />
+			<ee:variables>
+				<ee:set-variable variableName="requestBody"><![CDATA[%dw 2.0
+output application/json
+---
+payload]]></ee:set-variable>
+			</ee:variables>
+		</ee:transform>
+
+		<flow-ref name="generate-hmac-signature-subflow"
+			doc:name="Generate Signature" />
+
+		<http:request config-ref="SPIFF_HMAC_Request_Config"
+			method="POST" path="/api/external_data/${spiff.companyId}/imports"
+			doc:name="POST Imports">
+			<http:body><![CDATA[#[vars.requestBody]]]></http:body>
+			<http:headers><![CDATA[#[{
+ "Signature": vars.hmacSignature.Signature
+}]]]></http:headers>
+		</http:request>
+
+		<logger level="INFO"
+			message="SPIFF Import API - Records processed successfully"
+			doc:name="Log Success" />
+		<error-handler ref="global-error-handler" />
+	</flow>
+
+	<!-- ========================================== -->
+	<!-- Flow: POST /imports/test - Test Import Signature -->
+	<!-- ========================================== -->
+	<flow name="post-imports-test-flow" doc:name="Test Import">
+		<logger level="INFO"
+			message="SPIFF Import API - Testing HMAC signature"
+			doc:name="Log Start" />
+
+		<ee:transform doc:name="Preserve Request Body">
+			<ee:message />
+			<ee:variables>
+				<ee:set-variable variableName="requestBody"><![CDATA[%dw 2.0
+output application/json
+---
+payload default {}]]></ee:set-variable>
+			</ee:variables>
+		</ee:transform>
+
+		<flow-ref name="generate-hmac-signature-subflow"
+			doc:name="Generate Signature" />
+
+		<http:request config-ref="SPIFF_HMAC_Request_Config"
+			method="POST"
+			path="/api/external_data/${spiff.companyId}/imports/test"
+			doc:name="POST Test Import">
+			<http:body><![CDATA[#[vars.requestBody]]]></http:body>
+			<http:headers><![CDATA[#[{
+ "Signature": vars.hmacSignature.Signature
+}]]]></http:headers>
+		</http:request>
+
+		<logger level="INFO"
+			message="SPIFF Import API - Signature test completed"
+			doc:name="Log Success" />
+		<error-handler ref="global-error-handler" />
+	</flow>
+
+	<!-- ========================================== -->
+	<!-- Flow: GET /imports/{importId} - Get Single Import -->
+	<!-- ========================================== -->
+	<flow name="get-import-by-id-flow" doc:name="Get Import by ID">
+		<logger level="INFO"
+			message='#["SPIFF Import API - Getting import: " ++ attributes.uriParams.importId]'
+			doc:name="Log Start" />
+
+		<set-variable variableName="requestBody" value=""
+			doc:name="Set Empty Body" />
+		<flow-ref name="generate-hmac-signature-subflow"
+			doc:name="Generate Signature" />
+
+		<http:request config-ref="SPIFF_HMAC_Request_Config"
+			method="GET"
+			path='/api/external_data/${spiff.companyId}/imports/#[attributes.uriParams.importId]'
+			doc:name="GET Import by ID">
+			<http:headers><![CDATA[#[{
+ "Signature": vars.hmacSignature.Signature
+}]]]></http:headers>
+		</http:request>
+
+		<logger level="INFO"
+			message="SPIFF Import API - Import retrieved successfully"
+			doc:name="Log Success" />
+		<error-handler ref="global-error-handler" />
+	</flow>
+
+</mule>

@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mule xmlns:http="http://www.mulesoft.org/schema/mule/http"
+      xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+      xmlns:os="http://www.mulesoft.org/schema/mule/os"
+      xmlns="http://www.mulesoft.org/schema/mule/core"
+      xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="
+        http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+        http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+        http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd
+        http://www.mulesoft.org/schema/mule/os http://www.mulesoft.org/schema/mule/os/current/mule-os.xsd">
+
+    <!-- ========================================== -->
+    <!-- Sub-flow: Obtain/Refresh OAuth Bearer Token -->
+    <!-- ========================================== -->
+    <sub-flow name="obtain-oauth-token-subflow" doc:name="Obtain OAuth Token">
+        <try doc:name="Try Cache">
+            <os:retrieve key="spiff_access_token"
+                         objectStore="spiff_token_store"
+                         doc:name="Retrieve Cached Token"
+                         target="oauthToken"/>
+            <error-handler>
+                <on-error-continue type="OS:KEY_NOT_FOUND" doc:name="Token Not Cached">
+                    <logger level="DEBUG" message="SPIFF OAuth - Token not cached, requesting new token" doc:name="Log Cache Miss"/>
+                    <flow-ref name="request-new-oauth-token-subflow" doc:name="Request New Token"/>
+                </on-error-continue>
+            </error-handler>
+        </try>
+    </sub-flow>
+
+    <!-- ========================================== -->
+    <!-- Sub-flow: Request New OAuth Token from SPIFF -->
+    <!-- ========================================== -->
+    <sub-flow name="request-new-oauth-token-subflow" doc:name="Request New OAuth Token">
+        <ee:transform doc:name="Build Token Request Body">
+            <ee:message>
+                <ee:set-payload><![CDATA[%dw 2.0
+output application/x-www-form-urlencoded
+---
+{
+    client_id: p('spiff.oauth.clientId'),
+    client_secret: p('secure::spiff.oauth.clientSecret'),
+    audience: p('spiff.oauth.audience'),
+    grant_type: "client_credentials"
+}]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+
+        <http:request config-ref="SPIFF_Token_Request_Config"
+                      method="POST"
+                      path="/api/v1/oauth2/token"
+                      doc:name="POST Token Request">
+            <http:headers><![CDATA[#[{
+                "Content-Type": "application/x-www-form-urlencoded"
+}]]]></http:headers>
+        </http:request>
+
+        <ee:transform doc:name="Extract Access Token">
+            <ee:message/>
+            <ee:variables>
+                <ee:set-variable variableName="oauthToken"><![CDATA[%dw 2.0
+output text/plain
+---
+payload.access_token]]></ee:set-variable>
+            </ee:variables>
+        </ee:transform>
+
+        <os:store key="spiff_access_token"
+                  objectStore="spiff_token_store"
+                  doc:name="Cache Token">
+            <os:value><![CDATA[#[vars.oauthToken]]]></os:value>
+        </os:store>
+
+        <logger level="INFO" message="SPIFF OAuth - New token obtained and cached" doc:name="Log Token Success"/>
+    </sub-flow>
+
+    <!-- ========================================== -->
+    <!-- Flow: GET /reports - List Reports -->
+    <!-- ========================================== -->
+    <flow name="get-reports-flow" doc:name="Get Reports">
+        <logger level="INFO" message="SPIFF Reporting API - Listing reports" doc:name="Log Start"/>
+
+        <flow-ref name="obtain-oauth-token-subflow" doc:name="Get Token"/>
+
+        <http:request config-ref="SPIFF_OAuth_Request_Config"
+                      method="GET"
+                      path="/api/v1/reports"
+                      doc:name="GET Reports">
+            <http:headers><![CDATA[#[{
+   "Authorization": "Bearer " ++ vars.oauthToken
+}]]]></http:headers>
+        </http:request>
+
+        <logger level="INFO" message="SPIFF Reporting API - Reports listed successfully" doc:name="Log Success"/>
+        <error-handler ref="global-error-handler"/>
+    </flow>
+
+    <!-- ========================================== -->
+    <!-- Flow: POST /reports/{reportId}/exports - Request Export -->
+    <!-- ========================================== -->
+    <flow name="post-report-export-flow" doc:name="Request Export">
+        <logger level="INFO" message='#["SPIFF Reporting API - Requesting export for report: " ++ attributes.uriParams.reportId]' doc:name="Log Start"/>
+
+        <flow-ref name="obtain-oauth-token-subflow" doc:name="Get Token"/>
+
+        <http:request config-ref="SPIFF_OAuth_Request_Config"
+                      method="POST"
+                      path='/api/v1/reports/#[attributes.uriParams.reportId]/exports'
+                      doc:name="POST Export Request">
+            <http:body><![CDATA[#[output application/json --- payload default {format: "csv"}]]]></http:body>
+            <http:headers><![CDATA[#[{
+                "Authorization": "Bearer " ++ vars.oauthToken,
+                "Content-Type": "application/json"
+            }]]]></http:headers>
+        </http:request>
+
+        <logger level="INFO" message="SPIFF Reporting API - Export requested successfully" doc:name="Log Success"/>
+        <error-handler ref="global-error-handler"/>
+    </flow>
+
+    <!-- ========================================== -->
+    <!-- Flow: GET /reports/{reportId}/exports/{exportId} - Export Status -->
+    <!-- ========================================== -->
+    <flow name="get-export-status-flow" doc:name="Get Export Status">
+        <logger level="INFO" message='#["SPIFF Reporting API - Checking export status: " ++ attributes.uriParams.exportId]' doc:name="Log Start"/>
+
+        <flow-ref name="obtain-oauth-token-subflow" doc:name="Get Token"/>
+
+        <http:request config-ref="SPIFF_OAuth_Request_Config"
+                      method="GET"
+                      path='/api/v1/reports/#[attributes.uriParams.reportId]/exports/#[attributes.uriParams.exportId]'
+                      doc:name="GET Export Status">
+            <http:headers><![CDATA[#[{
+                "Authorization": "Bearer " ++ vars.oauthToken
+            }]]]></http:headers>
+        </http:request>
+
+        <logger level="INFO" message="SPIFF Reporting API - Export status retrieved" doc:name="Log Success"/>
+        <error-handler ref="global-error-handler"/>
+    </flow>
+
+    <!-- ========================================== -->
+    <!-- Flow: GET /reports/{reportId}/exports/{exportId}/download -->
+    <!-- ========================================== -->
+    <flow name="download-report-flow" doc:name="Download Report">
+        <logger level="INFO" message='#["SPIFF Reporting API - Downloading report export: " ++ attributes.uriParams.exportId]' doc:name="Log Start"/>
+
+        <flow-ref name="obtain-oauth-token-subflow" doc:name="Get Token"/>
+
+        <http:request config-ref="SPIFF_OAuth_Request_Config"
+                      method="GET"
+                      path='/api/v1/reports/#[attributes.uriParams.reportId]/exports/#[attributes.uriParams.exportId]/download'
+                      doc:name="GET Download Report">
+            <http:headers><![CDATA[#[{
+                "Authorization": "Bearer " ++ vars.oauthToken
+            }]]]></http:headers>
+        </http:request>
+
+        <logger level="INFO" message="SPIFF Reporting API - Report downloaded successfully" doc:name="Log Success"/>
+        <error-handler ref="global-error-handler"/>
+    </flow>
+
+</mule>

@@ -1,0 +1,30 @@
+# Salesforce SPIFF SAPI - Dev Environment Properties
+# All values must be strings (quoted)
+
+http:
+  host: "0.0.0.0"
+  port: "8081"
+  basePath: "/api"
+
+# SPIFF environment subdomain: 'us1' for US, 'eu1' for EU"
+spiff:
+  subdomain: "us1"
+  companyId: "${spiff.companyId}"
+
+  # HMAC Authentication (Import & Object APIs)
+  hmac:
+    secretKey: "${spiff.hmac.secretKey}"
+    baseUrl: "https://us1.spiff.com/api/external_data"
+
+  # OAuth Authentication (Reporting API)
+  oauth:
+    clientId: "${spiff.oauth.clientId}"
+    clientSecret: "${spiff.oauth.clientSecret}"
+    tokenUrl: "https://us1.spiff.com/api/v1/oauth2/token"
+    audience: "https://us1.spiff.com/api/v1"
+    baseUrl: "https://us1.spiff.com/api/v1"
+
+  # HTTP Request Settings
+  request:
+    connectionTimeout: "30000"
+    responseTimeout: "30000"
