@@ -429,8 +429,8 @@ A custom Mule connector that provides native, palette-level integration with the
 
 | Attribute | Value |
 |---|---|
-| Repository / Source path | [`../spiff-connector`](../spiff-connector) |
-| README | [`../spiff-connector/README.md`](../spiff-connector/README.md) |
+| Repository / Source path | [`../spiff-connector`](https://github.com/manguchamySFDC/mulesoft-spiff-connector) |
+| README | [`../spiff-connector/README.md`](https://github.com/manguchamySFDC/mulesoft-spiff-connector/blob/main/README.md) |
 | Maven `groupId` | `com.mulesoft.connectors` |
 | Maven `artifactId` | `spiff-connector` |
 | Latest version | `1.0.0` |
