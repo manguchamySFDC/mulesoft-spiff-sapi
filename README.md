@@ -67,10 +67,8 @@ salesforce-spiff-sapi/
             ├── api/
             │   └── salesforce-spiff-sapi.raml          # API contract
             └── config/
-                ├── local-properties.yaml               # Local environment properties
                 ├── dev-properties.yaml                 # Dev environment properties
                 └── secure/
-                    ├── local-secure-properties.yaml    # Encrypted local secrets
                     └── dev-secure-properties.yaml      # Encrypted dev secrets
 ```
 
