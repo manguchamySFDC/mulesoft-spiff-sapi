@@ -144,9 +144,7 @@ Configuration is split by environment and sensitivity:
 
 | File | Purpose |
 |---|---|
-| `src/main/resources/config/local-properties.yaml` | Non-sensitive properties for local runs |
 | `src/main/resources/config/dev-properties.yaml` | Non-sensitive properties for the Dev CloudHub environment |
-| `src/main/resources/config/secure/local-secure-properties.yaml` | Encrypted secrets for local runs |
 | `src/main/resources/config/secure/dev-secure-properties.yaml` | Encrypted secrets for the Dev CloudHub environment |
 
 > All values in YAML are strings (including numerics such as `port: "8081"`), per project convention.
